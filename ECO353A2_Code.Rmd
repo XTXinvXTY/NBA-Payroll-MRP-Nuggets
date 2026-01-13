@@ -1,0 +1,335 @@
+---
+title: ""
+author: ""
+date: ""
+output:
+  pdf_document:
+    latex_engine: pdflatex
+geometry: margin=2.5cm
+fontsize: 10pt
+header-includes:
+  - \usepackage{setspace}
+  - \doublespacing
+  - \usepackage{float}
+  - \usepackage{graphicx}
+  - \usepackage{bm}
+---
+
+\begin{titlepage}
+  \thispagestyle{empty}
+  \centering
+  \vspace*{4cm}
+
+  {\Large \textbf{Method or Market Failure? Evaluating the Player Statistics and Payroll of the 2022-23 Denver Nuggets}\par}
+
+  \vspace{1.5cm}
+  {\large ECO353 – Fall 2025 – Assignment 2\par}
+
+  \vspace{2cm}
+  {\large Group Members:\par}
+  {\large Daniel Sun\par}
+
+  \vspace{1cm}
+  {\large University of Toronto\par}
+
+  \vfill
+  {\large Nov 9, 2025\par}
+\end{titlepage}
+
+
+
+```{r, echo=FALSE, message=FALSE, warning=FALSE, fig.width=8, fig.height=5}
+#setwd("~/Downloads/ECO353")
+library(tidyverse)
+library(ggthemes)
+theme_set(theme_minimal(base_size = 12))
+
+df <- read_csv("nuggets_2022_23_analysis.csv")
+
+num_cols <- c("Salary_2022_USD","Cap_Share","Expected_Contributed_Wins",
+              "Points_For_per100","Points_Against_per100","WinPct_Pythagorean",
+              "Wins_Above_Replacement","MRP_2011_USD","MRP_2022_USD",
+              "Team_Adjusted_BPM","Raw_BPM","TeamAdj_OBPM","TeamAdj_DBPM",
+              "Pts_per_Shot","TeamContext_Adjusted_Points","Shot_Attempts")
+
+df <- df %>% mutate(across(all_of(num_cols), as.numeric))
+
+df <- read_csv("nuggets_2022_23_analysis.csv")
+
+to_millions <- function(x) x / 1e6
+
+df <- df %>% mutate(LabelPlayer = ifelse(Salary_2022_USD > 17000000, Player, ""))
+
+library(ggrepel)
+
+df <- read_csv("nuggets_2022_23_analysis.csv")
+
+to_millions <- function(x) x / 1e6
+
+df <- df %>% mutate(LabelPlayer = ifelse(Salary_2022_USD > 17000000, Player, ""))
+
+p1_clean <- ggplot(df, aes(x = to_millions(Salary_2022_USD),
+                           y = to_millions(MRP_2022_USD))) +
+  geom_abline(slope = 1, intercept = 0, linetype = "dotted", color = "gray50", linewidth = 1.2) +
+  geom_point(aes(color = Team_Adjusted_BPM), size = 4, alpha = 0.9) +
+  ggrepel::geom_text_repel(aes(label = LabelPlayer),
+                           size = 2, color = "black", box.padding = 0.35, max.overlaps = 10) +
+  scale_color_gradient2(low = "#1f78b4", mid = "gray85", high = "#e31a1c",
+                        midpoint = 0, name = "Team-Adjusted BPM") +
+  labs(
+    x = "Salary (Millions 2022 USD)",
+    y = "Estimated MRP (Millions 2022 USD)",
+    title = "Salary vs. MRP (2022 USD): Market Efficiency Visualization",
+    subtitle = "Dashed line = perfectly efficient market (Salary = MRP)"
+  ) +
+  theme_economist_white(gray_bg = FALSE) +
+  theme(
+    plot.title = element_text(face = "bold", size = 10),
+    plot.subtitle = element_text(size = 8, color = "gray25"),
+    axis.text = element_text(size = 10),
+    axis.title = element_text(size = 10),
+    legend.position = "bottom"
+  ) +
+  coord_equal(xlim = c(0, 35), ylim = c(0, 25))
+p1_clean
+```
+
+
+```{r,  echo=FALSE, message = FALSE, warning=FALSE, fig.width=9, fig.height=5}
+avg_bpm <- mean(df$Team_Adjusted_BPM, na.rm = TRUE)
+avg_cap_share <- mean(df$Cap_Share, na.rm = TRUE)
+
+p3_prettier <- df %>%
+  mutate(
+    Cap_Share_Pct = 100 * Cap_Share,
+    Highlight_Group = case_when(
+      Team_Adjusted_BPM > 5 | Cap_Share_Pct > 10 ~ "Notable",
+      Team_Adjusted_BPM > 2.5 & Cap_Share_Pct < 5 ~ "Notable",
+      Team_Adjusted_BPM < -1 & Cap_Share_Pct > 8 ~ "Notable",
+      TRUE ~ "Regular"
+    ),
+    Player_Label = ifelse(Highlight_Group == "Notable", Player, "")
+  ) %>%
+  ggplot(aes(x = Team_Adjusted_BPM, y = Cap_Share_Pct)) +
+  geom_vline(xintercept = 0, linetype = "dashed", color = "grey50", linewidth = 0.5) +
+  geom_hline(yintercept = 100 * avg_cap_share, linetype = "dashed", color = "grey50", linewidth = 0.5) +
+  geom_point(aes(color = Highlight_Group, alpha = Highlight_Group), size = 3) +
+  ggrepel::geom_text_repel(aes(label = Player_Label),
+                           size = 3, max.overlaps = 10, color = "black",
+                           min.segment.length = 0.5, box.padding = 0.25) +
+  theme_bw() +
+  scale_color_manual(values = c("Notable" = "firebrick", "Regular" = "steelblue")) +
+  scale_alpha_manual(values = c("Notable" = 1.0, "Regular" = 0.5)) +
+  labs(
+    x = "Team-Adjusted BPM",
+    y = "% of Team Payroll Cap",
+    title = "Does Pay Track Performance?",
+    caption = "Dashed lines show 0 BPM and average % cap"
+  ) +
+  theme(
+    legend.position = "none",
+    plot.title = element_text(face = "bold", size = 20, hjust = 0.5),
+    plot.subtitle = element_text(size = 12, hjust = 0.5, face = "italic"),
+    panel.grid.minor = element_blank()
+  )
+
+print(p3_prettier)
+
+```
+
+
+```{r,echo=FALSE, message = FALSE, warning=FALSE, fig.width=12, fig.height=6}
+
+df_with_total_bpm <- df %>% mutate(Total_BPM = TeamAdj_OBPM + TeamAdj_DBPM)
+
+df_top20 <- df_with_total_bpm %>% top_n(20, Total_BPM)
+
+df_long_bpm_top20 <- df_top20 %>%
+  select(Player, TeamAdj_OBPM, TeamAdj_DBPM, Total_BPM) %>%
+  pivot_longer(
+    cols = c(TeamAdj_OBPM, TeamAdj_DBPM),
+    names_to = "Type",
+    values_to = "BPM"
+  ) %>%
+  mutate(
+    Type = recode(Type, TeamAdj_OBPM = "Offense (OBPM)", TeamAdj_DBPM = "Defense (DBPM)"),
+    Player = reorder(Player, Total_BPM)
+  )
+
+p6_prettier <- ggplot(df_long_bpm_top20, aes(x = Player, y = BPM, fill = Type)) +
+  geom_col(position = position_dodge(width = 0.8), width = 0.75) +
+  geom_hline(yintercept = 0, color = "grey20") +
+  coord_flip() +
+  scale_fill_manual(values = c("Offense (OBPM)" = "firebrick", "Defense (DBPM)" = "steelblue")) +
+  labs(
+    x = NULL,
+    y = "Team-Adjusted BPM",
+    title = "Offensive vs. Defensive BPM",
+    subtitle = "Players ordered by total BPM (Offense + Defense)",
+    fill = "BPM Type"
+  ) +
+  theme_minimal() +
+  theme(
+    legend.position = "bottom",
+    plot.title = element_text(face = "bold", size = 16, hjust = 0.5),
+    plot.subtitle = element_text(size = 12, hjust = 0.5, face = "italic"),
+    panel.grid.major.y = element_blank(),
+    panel.grid.minor.x = element_blank(),
+    axis.text.y = element_text(size = 9)
+  )
+
+print(p6_prettier)
+```
+
+
+
+```{r, echo=FALSE, message = FALSE, warning=FALSE}
+library(ggplot2)
+library(ggrepel)
+library(dplyr)
+library(stringr)
+
+avg_pts_per_shot <- mean(df$Pts_per_Shot, na.rm = TRUE)
+avg_context_pts <- mean(df$TeamContext_Adjusted_Points, na.rm = TRUE)
+
+high_volume_threshold <- quantile(df$Shot_Attempts, 0.90, na.rm = TRUE)
+
+p4_all_labels <- df %>%
+  mutate(
+    Quadrant = case_when(
+      Pts_per_Shot > avg_pts_per_shot & TeamContext_Adjusted_Points > avg_context_pts ~ "High Efficiency, High Output",
+      Pts_per_Shot < avg_pts_per_shot & TeamContext_Adjusted_Points > avg_context_pts ~ "Low Efficiency, High Output",
+      Pts_per_Shot < avg_pts_per_shot & TeamContext_Adjusted_Points < avg_context_pts ~ "Low Efficiency, Low Output",
+      Pts_per_Shot > avg_pts_per_shot & TeamContext_Adjusted_Points < avg_context_pts ~ "High Efficiency, Low Output"
+    ),
+    Player_Label = stringr::word(Player, -1)
+  ) %>%
+  ggplot(aes(x = Pts_per_Shot, y = TeamContext_Adjusted_Points)) +
+  geom_vline(xintercept = avg_pts_per_shot, linetype = "dashed", color = "grey50", linewidth = 0.5) +
+  geom_hline(yintercept = avg_context_pts, linetype = "dashed", color = "grey50", linewidth = 0.5) +
+  geom_point(aes(size = Shot_Attempts, color = Quadrant), alpha = 0.7) +
+  ggrepel::geom_text_repel(
+    aes(label = Player_Label),
+    size = 2.5,
+    max.overlaps = Inf,
+    color = "black",
+    min.segment.length = 0.1,
+    box.padding = 0.15
+  ) +
+  theme_bw() +
+  scale_color_manual(
+    values = c(
+      "High Efficiency, High Output" = "darkgreen",
+      "Low Efficiency, High Output" = "darkorange",
+      "Low Efficiency, Low Output" = "firebrick",
+      "High Efficiency, Low Output" = "steelblue"
+    ),
+    guide = guide_legend(nrow = 2)
+  ) +
+  scale_size_area(max_size = 12, guide = "legend") +
+  labs(
+    x = "Points per Shot",
+    y = "Team-Context Adjusted Points",
+    title = "Offensive Efficiency vs. Context-Adjusted Output",
+    subtitle = "Colors show performance quadrant",
+    caption = "Dashed lines show league average efficiency and output",
+    size = "Shot Attempts",
+    color = "Player Quadrant"
+  ) +
+  theme(
+    legend.position = "bottom",
+    legend.box = "vertical",
+    plot.title = element_text(face = "bold", size = 12, hjust = 0.5),
+    plot.subtitle = element_text(size = 9, hjust = 0.5, face = "italic"),
+    panel.grid.minor = element_blank()
+  )
+
+print(p4_all_labels)
+```
+
+
+```{r, echo=FALSE, message = FALSE, warning=FALSE, fig.width=8, fig.height=5}
+df_top20 <- df %>% top_n(20, Wins_Above_Replacement)
+
+df_wins_top20 <- df_top20 %>%
+  select(Player, Expected_Contributed_Wins, Wins_Above_Replacement) %>%
+  pivot_longer(-Player, names_to = "Type", values_to = "Wins") %>%
+  mutate(
+    Type = recode(Type,
+                  Expected_Contributed_Wins = "Expected Contribution",
+                  Wins_Above_Replacement = "Calculated (WAR)"),
+    Player = reorder(Player,
+                     left_join(., df_top20, by = "Player")$Wins_Above_Replacement)
+  )
+
+p2_prettier <- ggplot(df_wins_top20, aes(x = Player, y = Wins, fill = Type)) +
+  geom_col(position = position_dodge(width = 0.8), width = 0.75) +
+  geom_hline(yintercept = 0, color = "grey20") +
+  coord_flip() +
+  scale_fill_manual(values = c("Expected Contribution" = "steelblue", "Calculated (WAR)" = "darkorange")) +
+  labs(
+    x = NULL,
+    y = "Wins",
+    title = "Expected Contribution vs. WAR (Top 20 Players)",
+    subtitle = "Players ordered by 'Calculated (WAR)'",
+    fill = "Win Metric"
+  ) +
+  theme_minimal() +
+  theme(
+    legend.position = "bottom",
+    plot.title = element_text(face = "bold", size = 12, hjust = 0.5),
+    plot.subtitle = element_text(size = 6, hjust = 0.5, face = "italic"),
+    panel.grid.major.y = element_blank(),
+    panel.grid.minor.x = element_blank(),
+    axis.text.y = element_text(size = 9)
+  )
+
+print(p2_prettier)
+```
+
+
+
+```{r, echo=FALSE, message = FALSE, warning=FALSE, fig.width=8, fig.height=4}
+df_resid_all <- df %>%
+  mutate(
+    Residual_Pct = (Salary_2022_USD - MRP_2022_USD) / pmax(Salary_2022_USD, 1),
+    Status = ifelse(Residual_Pct >= 0, "Overpaid vs MRP", "Underpaid vs MRP")
+  )
+
+df_top_overpaid <- df_resid_all %>%
+  filter(Status == "Overpaid vs MRP") %>%
+  top_n(15, Residual_Pct)
+
+df_top_underpaid <- df_resid_all %>%
+  filter(Status == "Underpaid vs MRP") %>%
+  top_n(-15, Residual_Pct)
+
+df_resid_filtered <- bind_rows(df_top_overpaid, df_top_underpaid) %>%
+  mutate(Player = reorder(Player, Residual_Pct))
+
+p5_prettier <- ggplot(df_resid_filtered, aes(x = Player, y = 100 * Residual_Pct, fill = Status)) +
+  geom_col() +
+  geom_hline(yintercept = 0, color = "grey20") +
+  coord_flip() +
+  scale_fill_manual(values = c("Overpaid vs MRP" = "firebrick", "Underpaid vs MRP" = "steelblue")) +
+  labs(
+    x = NULL,
+    y = "Salary – MRP (as % of Salary)",
+    title = "Salary vs. MRP Residuals (Top 15 Over/Underpaid)",
+    subtitle = "Positive values = 'Overpaid' (Salary > MRP)\nNegative values = 'Underpaid' (Salary < MRP)",
+    fill = NULL
+  ) +
+  theme_minimal() +
+  theme(
+    legend.position = "bottom",
+    plot.title = element_text(face = "bold", size = 12, hjust = 0.5),
+    plot.subtitle = element_text(size = 10, hjust = 0.5, face = "italic"),
+    panel.grid.major.y = element_blank(),
+    panel.grid.minor.x = element_blank(),
+    axis.text.y = element_text(size = 9)
+  )
+
+print(p5_prettier)
+
+
+```
